@@ -262,6 +262,15 @@ export async function disconnectHevy(): Promise<Result> {
   refresh();
   return { ok: "Disconnected, and synced Hevy data was deleted." };
 }
+export async function checkSteps(): Promise<Result> {
+  const me = await player();
+  const [r] = await q(`select extract(epoch from now() - h.last_used_at)::int as ago, s.count from health_keys h
+    left join steps s on s.player_id = h.player_id and s.date = $2::date where h.player_id = $1`, [me.id, today()]);
+  refresh();
+  if (!r || r.ago === null) return { error: "Nothing has arrived yet. Run the Shortcut once, then check again." };
+  const ago = r.ago < 90 ? "just now" : r.ago < 5400 ? `${Math.round(r.ago / 60)} minutes ago` : r.ago < 129600 ? `${Math.round(r.ago / 3600)} hours ago` : `${Math.round(r.ago / 86400)} days ago`;
+  return { ok: `It works. Last received ${ago}.${r.count !== null ? ` Today: ${Number(r.count).toLocaleString("en-CA")} steps.` : ""}` };
+}
 export async function newHealthKey(): Promise<Result> {
   const me = await player(), key = randomToken();
   await q("insert into health_keys (player_id, key_hash) values ($1, $2) on conflict (player_id) do update set key_hash = excluded.key_hash, last_used_at = null", [me.id, sha256(key)]);

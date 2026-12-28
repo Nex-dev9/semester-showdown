@@ -72,8 +72,10 @@ describe("sync", () => {
 describe("tokens", () => {
   const expire = () => q("update hevy_connections set expires_at = now() - interval '1 minute'");
   it("are encrypted, and refresh once even with simultaneous requests", async () => {
-    expect((await q("select access_token from hevy_connections"))[0].access_token).not.toContain("a1");
-    expect(unseal(seal("hello"))).toBe("hello");
+    const stored = (await q("select access_token from hevy_connections"))[0].access_token;
+    expect(stored).not.toBe("a1");
+    expect(unseal(stored)).toBe("a1");
+    expect(seal("a long enough secret")).not.toContain("a long enough secret");
     await expire();
     let n = 1;
     routes["/api/token"] = (_, i) => { expect(String(i!.body)).toContain(`refresh_token=r${n}`); n++; return { access_token: `a${n}`, refresh_token: `r${n}`, expires_in: 3600 }; };

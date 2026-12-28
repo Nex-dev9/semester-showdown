@@ -24,6 +24,8 @@ Open http://localhost:3000. Riley is a new player, so you can see the goal setup
 
    Add the client ID and secret in Vercel and deploy again. Each friend taps Connect Hevy in Settings.
 
+5. **Steps:** everyone's device feeds Apple Health, and one iPhone Shortcut sends it here (Settings > Automatic steps). To save friends from building it, build it once with an import question for the key, share its iCloud link, and put that link in `lib/shortcut.ts`.
+
 On iPhone, open the site in Safari and choose Share > Add to Home Screen.
 
 If someone forgets their password, set a new one for them in Supabase under Authentication > Users.

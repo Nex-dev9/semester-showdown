@@ -18,6 +18,8 @@ export type Game = {
   date: string; season: Season; phase: "before" | "on" | "over"; board: Entry[]; groupSteps: number; feed: FeedItem[];
   mine: { data: PlayerData; score: PlayerScore; workouts: LoggedWorkout[] };
   me: Me; hevyStale: boolean;
+  /** Hours since the steps Shortcut last ran, or null if it never has. */
+  stepsAge: number | null;
 };
 export type LoggedWorkout = Workout & { id: string; title: string; minutes: number | null; source: string };
 
@@ -43,9 +45,10 @@ const EVERYTHING = `
     (select json_agg(json_build_object('player_id', player_id, 'week', week)) from passes where player_id in (select id from crew)) as passes,
     (select json_agg(json_build_object('player_id', player_id, 'id', id, 'date', date)) from photos where shared and player_id in (select id from crew)) as photos,
     exists (select 1 from hevy_connections where player_id::text = $1 and not needs_reconnect
-      and (synced_at is null or synced_at < now() - interval '15 minutes')) as hevy_stale`;
+      and (synced_at is null or synced_at < now() - interval '15 minutes')) as hevy_stale,
+    (select extract(epoch from now() - last_used_at)::float / 3600 from health_keys where player_id::text = $1) as steps_age`;
 type Raw = {
-  me: Parameters<typeof toMe>[0] | null; hevy_stale: boolean;
+  me: Parameters<typeof toMe>[0] | null; hevy_stale: boolean; steps_age: number | null;
   players: { id: string; display_name: string; goal_type: "weight" | "strength" | null; weekly_workouts: number; show_weight: boolean; target_pct: number | null }[] | null;
   lifts: { player_id: string; name: string; template_id: string | null }[] | null;
   weighs: { player_id: string; date: string; kg: number }[] | null;
@@ -70,7 +73,7 @@ export const loadGame = cache(async (userId: string): Promise<Game | null> => {
   const date = today();
   const season: Season = { start: me.group.start, end: me.group.end, dailySteps: me.group.dailySteps };
   const { players, lifts, weighs, workouts, steps, passes, photos } = Object.fromEntries(
-    Object.entries(raw).map(([k, v]) => [k, v ?? []])) as { [K in Exclude<keyof Raw, "me" | "hevy_stale">]: NonNullable<Raw[K]> };
+    Object.entries(raw).map(([k, v]) => [k, v ?? []])) as { [K in Exclude<keyof Raw, "me" | "hevy_stale" | "steps_age">]: NonNullable<Raw[K]> };
   const [L, W, X, S, P, F] = [group(lifts), group(weighs), group(workouts), group(steps), group(passes), group(photos)];
 
   const all = players.map((p) => {
@@ -107,7 +110,7 @@ export const loadGame = cache(async (userId: string): Promise<Game | null> => {
   return {
     date, season, phase: date < season.start ? "before" : date > season.end ? "over" : "on", board, feed: feed.slice(0, 60),
     groupSteps: all.reduce((n, x) => n + sumSteps(x.data.steps, season.start, date < season.end ? date : season.end), 0),
-    mine: { data: mine.data, score: mine.score, workouts: X(me.id) }, me, hevyStale: raw.hevy_stale,
+    mine: { data: mine.data, score: mine.score, workouts: X(me.id) }, me, hevyStale: raw.hevy_stale, stepsAge: raw.steps_age,
   };
 });
 

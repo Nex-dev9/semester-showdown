@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { deleteAccount, disconnectHevy, logOut, newHealthKey, newInvite, saveProfile, syncHevy, usePass } from "@/app/actions";
+import { deleteAccount, disconnectHevy, logOut, newInvite, saveProfile, syncHevy, usePass } from "@/app/actions";
 import { ActionForm } from "@/components/form";
 import { GoalForm } from "@/components/goal-form";
 import { Back } from "@/components/top";
@@ -50,17 +50,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             : <><p>Export your workouts from Hevy and send them here about once a week. You don&apos;t need Hevy Pro.</p><Link className="button" href="/import">Import from Hevy</Link></>}</Row>
 
         <Row title="Automatic steps" value={key?.last_used_at ? "On" : "Off"}>
-          <p>An iPhone Shortcut can send your step counts every day.{key ? ` Last received: ${when(key.last_used_at)}.` : ""}</p>
-          <ActionForm action={newHealthKey} submit={key ? "Make a new key" : "Get my key"} tone="quiet" confirm={key ? "Make a new key? Any Shortcut using your old key stops working until you paste in the new one." : undefined} />
-          <h3>Build the Shortcut</h3><ol className="steps">
-            <li><span>In the Shortcuts app, make a new shortcut and add <strong>Find Health Samples</strong>. Choose Steps, Start Date in the last 7 days, and Group By Day.</span></li>
-            <li><span>Add <strong>Repeat with Each</strong> using those samples.</span></li>
-            <li><span>Inside it, add <strong>Text</strong>: the item&apos;s Start Date, a comma, then its Value. Set the date to a custom format of <code>yyyy-MM-dd</code>.</span></li>
-            <li><span>After End Repeat, add <strong>Combine Text</strong> on Repeat Results, split by new lines.</span></li>
-            <li><span>Add <strong>Get Contents of URL</strong> with <code style={{ overflowWrap: "anywhere" }}>{appUrl()}/api/health</code>. Method POST. Add a header named <code>Authorization</code> set to <code>Bearer</code>, a space, then your key.</span></li>
-            <li><span>Set Request Body to JSON and add a text field named <code>steps</code> with the combined text.</span></li>
-            <li><span>Run it once and allow access to Health. Then under Automation, run it daily at a time your phone is usually unlocked, set to Run Immediately.</span></li>
-          </ol></Row>
+          <p>Garmin, Apple Watch, Fitbit and iPhone steps can all update on their own.{key?.last_used_at ? ` Last received: ${when(key.last_used_at)}.` : ""}</p>
+          <Link className="button" href="/steps">{key?.last_used_at ? "Check or change it" : "Set it up"}</Link></Row>
 
         <Row title="Goal" value={me.goalType === "weight" ? `Lose ${me.targetPct}%` : `${me.targetPct}% stronger`}>
           {today() > locks ? <p>{me.goalType === "weight" ? `Lose ${me.targetPct}% of your body weight` : `Raise your lifts by ${me.targetPct}%`}, training {me.weeklyWorkouts} times a week. Goals locked after {prettyDate(locks)}.</p>

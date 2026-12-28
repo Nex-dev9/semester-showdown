@@ -49,6 +49,10 @@ export default async function Today() {
         </section>
       )}
 
+      {game.phase !== "over" && (game.stepsAge === null || game.stepsAge > 48) && (
+        <Link className="button quiet" href="/steps">{game.stepsAge === null ? "Set up automatic steps" : `No steps received in ${Math.floor(game.stepsAge / 24)} days. Fix it`}</Link>
+      )}
+
       {story && (
         <section className="callout"><h2>Week {story.week.week.index} recap</h2>
           <p><strong>{n(story.week.total)} points</strong>{story.of > 1 && `, ${place(story.rank)} of ${story.of}`}. {story.week.good ? "A good week, so your booster went up." : story.week.pass ? "Your life pass kept the booster steady." : story.week.status === "done" ? "Your booster dropped two steps." : "Not a good week yet, but there's still today."}</p>
