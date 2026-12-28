@@ -10,9 +10,10 @@ export type Database = { q: Query; tx: <T>(fn: (q: Query) => Promise<T>) => Prom
 const store = globalThis as unknown as { __showdownDb?: Promise<Database> };
 
 function connect(): Database {
-  // prepare:false is required by Supabase's transaction pooler.
+  // Both settings are for Supabase's transaction pooler: it can't keep prepared statements, and it can
+  // hang forever if a second query is sent on a connection before the first is answered.
   const url = env("DATABASE_URL"), local = /@(localhost|127\.0\.0\.1)[:/]/.test(url);
-  const sql = postgres(url, { ssl: local ? false : "require", prepare: false, max: 3, idle_timeout: 20 });
+  const sql = postgres(url, { ssl: local ? false : "require", prepare: false, max_pipeline: 1, max: 5, idle_timeout: 20 });
   const run = (s: { unsafe: typeof sql.unsafe }): Query =>
     async (text, params = []) => [...(await s.unsafe(text, params as never[]))] as never;
   return { q: run(sql), tx: (fn) => sql.begin((s) => fn(run(s as never))) as never };
