@@ -29,7 +29,7 @@ export default async function Progress() {
     <li key={w.id}><details><summary style={{ padding: "12px 0" }}><span className="stack"><span>{w.title}</span><span className="small muted" style={{ fontWeight: 400 }}>{prettyDate(w.date, { weekday: "short", month: "short", day: "numeric" })}{w.minutes ? `, ${w.minutes} min` : ""}{w.source === "hevy" ? ", from Hevy" : ""}</span></span></summary>
       <ul className="gap small" style={{ paddingBottom: 16 }}>{w.exercises.map((e, i) => <li key={i}><strong>{e.name}</strong><br /><span className="num muted">{e.sets.filter((s) => s.type !== "warmup").map((s) => [s.kg ? showWeight(s.kg, unit) : null, s.reps ? `${s.reps} reps` : null].filter(Boolean).join(" × ") || "done").join(", ")}</span></li>)}</ul>
       {w.source === "manual" && w.date >= addDays(game.date, -7) && <form action={deleteWorkout}><input type="hidden" name="id" value={w.id} /><button className="link error">Delete workout</button></form>}
-    </details></li>))}</ul> : <p>Nothing yet. <Link href="/settings">Connect Hevy</Link>, or tap + to log one.</p> };
+    </details></li>))}</ul> : <p>Nothing yet. <Link href="/import">Import from Hevy</Link>, or tap + to type one in.</p> };
   return (
     <>
       <Top title="Progress" name={me.name} />

@@ -10,6 +10,7 @@ import { addDays, isDate, prettyDate } from "@/lib/dates";
 import { q, tx } from "@/lib/db";
 import { DEMO } from "@/lib/env";
 import { toKg } from "@/lib/health";
+import { importHevyFile } from "@/lib/hevy/import";
 import { disconnect, syncPlayer } from "@/lib/hevy/sync";
 import { cleanPhoto, putPhoto, removePhotos } from "@/lib/photos";
 import { checkGoal, RULES, weekOf } from "@/lib/scoring";
@@ -236,6 +237,14 @@ export async function deletePhoto(f: FormData) {
 }
 
 // ---- Connections ----
+export async function importHevy(_: Result, f: FormData): Promise<Result> {
+  const me = await player(), file = f.get("file");
+  if (!(file instanceof File) || !file.size) return { error: "Choose the file you exported from Hevy." };
+  if (file.size > 4_000_000) return { error: "That file is too big to be a Hevy export." };
+  const result = await importHevyFile(me.id, await file.text());
+  if ("ok" in result) refresh();
+  return result;
+}
 export async function syncHevy(): Promise<Result> {
   const me = await player();
   try {

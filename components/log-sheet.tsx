@@ -36,7 +36,8 @@ export function LogButton({ demoDate }: { demoDate?: string }) {
               <label>Day<input type="date" name="date" defaultValue={date} min={addDays(date, -7)} max={date} required /></label>
             </div>
           </ActionForm>
-          <Link className="button quiet" href="/workout" onClick={() => sheet.current?.close()}>Log a workout</Link>
+          <Link className="button quiet" href="/import" prefetch onClick={() => sheet.current?.close()}>Import from Hevy</Link>
+          <Link className="button quiet" href="/workout" prefetch onClick={() => sheet.current?.close()}>Type in a workout</Link>
         </div>}
       </dialog>
       {toast && <div className="toast" role="status">{toast}</div>}

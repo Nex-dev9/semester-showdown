@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { deleteAccount, disconnectHevy, logOut, newHealthKey, newInvite, saveProfile, syncHevy, usePass } from "@/app/actions";
 import { ActionForm } from "@/components/form";
 import { GoalForm } from "@/components/goal-form";
@@ -39,18 +40,18 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <Row title="Invite friends"><p>Send them this link and code:</p><p className="secret">{appUrl()}/join<br />{me.group.inviteCode}</p>
           {me.isOwner && <ActionForm action={newInvite} submit="Change the code" tone="quiet" />}</Row>
 
-        <Row title="Hevy" value={linked ? "Connected" : hevyReady() ? "Not connected" : "Not set up"} open={!!note}>
+        <Row title="Hevy" value={linked ? "Connected" : hevyReady() ? "Not connected" : "Import"} open={!!note}>
           {linked ? <>
             <p>Connected{hevy.username && <> as <strong>{hevy.username}</strong></>}. New workouts arrive on their own. Last checked {when(hevy.synced_at)}.</p>
             <ActionForm action={syncHevy} submit="Sync now" />
             <ActionForm action={disconnectHevy} submit="Disconnect" tone="danger" confirm="Disconnect Hevy? Workouts and weigh-ins that came from Hevy will be deleted here, and your score will change." />
             <p className="small muted">To remove access on Hevy&apos;s side too, open Hevy&apos;s settings and look under Apps and AI plugins.</p>
           </> : hevyReady() ? <><p>{hevy ? "Hevy signed you out. Connect again to keep syncing." : "Sign in to Hevy once and your workouts show up here on their own."}</p><a className="button" href="/api/hevy/connect">Connect Hevy</a></>
-            : <p>Hevy isn&apos;t set up for this app yet. You can log workouts by hand until it is.</p>}</Row>
+            : <><p>Export your workouts from Hevy and send them here about once a week. You don&apos;t need Hevy Pro.</p><Link className="button" href="/import">Import from Hevy</Link></>}</Row>
 
         <Row title="Automatic steps" value={key?.last_used_at ? "On" : "Off"}>
           <p>An iPhone Shortcut can send your step counts every day.{key ? ` Last received: ${when(key.last_used_at)}.` : ""}</p>
-          <ActionForm action={newHealthKey} submit={key ? "Make a new key" : "Get my key"} tone="quiet" confirm={key ? "Make a new key? Your current Shortcut stops working until you paste in the new one." : undefined} />
+          <ActionForm action={newHealthKey} submit={key ? "Make a new key" : "Get my key"} tone="quiet" confirm={key ? "Make a new key? Any Shortcut using your old key stops working until you paste in the new one." : undefined} />
           <h3>Build the Shortcut</h3><ol className="steps">
             <li><span>In the Shortcuts app, make a new shortcut and add <strong>Find Health Samples</strong>. Choose Steps, Start Date in the last 7 days, and Group By Day.</span></li>
             <li><span>Add <strong>Repeat with Each</strong> using those samples.</span></li>

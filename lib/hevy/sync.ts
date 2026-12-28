@@ -33,6 +33,8 @@ export async function saveConnection(playerId: string, c: Awaited<ReturnType<typ
   if (taken) return false;
   // Switching to a different Hevy account must not leave the old account's workouts behind.
   await q("delete from workouts where player_id = $1 and source = 'hevy' and exists (select 1 from hevy_connections where player_id = $1 and hevy_user_id <> $2)", [playerId, c.user_id]);
+  // Automatic sync takes over from anything brought in by file.
+  await q("delete from workouts where player_id = $1 and external_id like 'csv:%'", [playerId]);
   await q(`insert into hevy_connections (player_id, hevy_user_id, username, access_token, refresh_token, expires_at)
     values ($1, $2, $3, $4, $5, $6::timestamptz)
     on conflict (player_id) do update set hevy_user_id = excluded.hevy_user_id, username = excluded.username,
