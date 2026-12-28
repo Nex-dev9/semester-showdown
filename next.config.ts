@@ -1,7 +1,11 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
   serverExternalPackages: ["@electric-sql/pglite", "sharp", "postgres"],
-  experimental: { serverActions: { bodySizeLimit: "4.2mb" } },
+  experimental: {
+    serverActions: { bodySizeLimit: "4.2mb" },
+    // Tabs you have already seen open instantly. Saving anything clears this, and so does coming back to the app.
+    staleTimes: { dynamic: 60, static: 60 },
+  },
   headers: async () => [{
     source: "/:path*",
     headers: [

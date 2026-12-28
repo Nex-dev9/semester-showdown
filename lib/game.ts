@@ -1,9 +1,10 @@
 import "server-only";
+import { redirect } from "next/navigation";
 import { cache } from "react";
 import { addDays } from "./dates";
-import { q, type Row } from "./db";
+import { q } from "./db";
 import { estimatedMax, RULES, scorePlayer, sumSteps, weightTrend, weekOf, type PlayerData, type PlayerScore, type Season, type Workout } from "./scoring";
-import type { Me } from "./session";
+import { currentUserId, ME_COLUMNS, toMe, type Me } from "./session";
 import { today } from "./today";
 
 /** What the rest of the group may see about a player: points only, plus weight if they share it. */
@@ -15,8 +16,10 @@ export type Entry = {
 export type FeedItem = { key: string; date: string; who: string; kind: "record" | "trophy" | "week" | "photo"; text: string; photoId?: string };
 export type Game = {
   date: string; season: Season; phase: "before" | "on" | "over"; board: Entry[]; groupSteps: number; feed: FeedItem[];
-  mine: { data: PlayerData; score: PlayerScore };
+  mine: { data: PlayerData; score: PlayerScore; workouts: LoggedWorkout[] };
+  me: Me; hevyStale: boolean;
 };
+export type LoggedWorkout = Workout & { id: string; title: string; minutes: number | null; source: string };
 
 const group = <T extends { player_id: string }>(rows: T[]) => {
   const m = new Map<string, T[]>();
@@ -24,20 +27,50 @@ const group = <T extends { player_id: string }>(rows: T[]) => {
   return (id: string) => m.get(id) ?? [];
 };
 
-export const loadGame = cache(async (me: Me): Promise<Game> => {
+/** Everything a screen needs in a single trip to the database, which is what keeps tabs quick. */
+const EVERYTHING = `
+  with me as (select * from players where id::text = $1),
+    crew as (select p.*, v.target_pct from players p left join player_private v on v.player_id = p.id where p.group_id = (select group_id from me))
+  select
+    (select row_to_json(m) from (select ${ME_COLUMNS} where p.id::text = $1) m) as me,
+    (select json_agg(c order by c.created_at) from crew c) as players,
+    (select json_agg(json_build_object('player_id', player_id, 'name', name, 'template_id', template_id) order by position) from lifts where player_id in (select id from crew)) as lifts,
+    (select json_agg(json_build_object('player_id', player_id, 'date', date, 'kg', kg) order by date) from weigh_ins where player_id in (select id from crew)) as weighs,
+    (select json_agg(json_build_object('player_id', w.player_id, 'date', w.date, 'exercises', w.exercises, 'id', w.id,
+        'title', case when w.player_id::text = $1 then w.title end, 'minutes', w.minutes, 'source', w.source) order by w.date, w.id)
+      from workouts w join crew c on c.id = w.player_id join groups g on g.id = c.group_id where w.date >= g.season_start - $2::int) as workouts,
+    (select json_agg(json_build_object('player_id', player_id, 'date', date, 'count', count)) from steps where player_id in (select id from crew)) as steps,
+    (select json_agg(json_build_object('player_id', player_id, 'week', week)) from passes where player_id in (select id from crew)) as passes,
+    (select json_agg(json_build_object('player_id', player_id, 'id', id, 'date', date)) from photos where shared and player_id in (select id from crew)) as photos,
+    exists (select 1 from hevy_connections where player_id::text = $1 and not needs_reconnect
+      and (synced_at is null or synced_at < now() - interval '15 minutes')) as hevy_stale`;
+type Raw = {
+  me: Parameters<typeof toMe>[0] | null; hevy_stale: boolean;
+  players: { id: string; display_name: string; goal_type: "weight" | "strength" | null; weekly_workouts: number; show_weight: boolean; target_pct: number | null }[] | null;
+  lifts: { player_id: string; name: string; template_id: string | null }[] | null;
+  weighs: { player_id: string; date: string; kg: number }[] | null;
+  workouts: ({ player_id: string } & LoggedWorkout)[] | null;
+  steps: { player_id: string; date: string; count: number }[] | null;
+  passes: { player_id: string; week: number }[] | null;
+  photos: { player_id: string; id: string; date: string }[] | null;
+};
+
+/** For pages: sends people without an account to log in, and people without a goal to set one. */
+export async function requireGame(): Promise<Game> {
+  const id = await currentUserId();
+  const game = id ? await loadGame(id) : null;
+  if (!game) redirect("/login");
+  if (!game.me.goalType) redirect("/setup");
+  return game;
+}
+export const loadGame = cache(async (userId: string): Promise<Game | null> => {
+  const [raw] = await q<Raw>(EVERYTHING, [userId, RULES.strengthLookbackDays]);
+  if (!raw?.me) return null;
+  const me = toMe(raw.me);
   const date = today();
   const season: Season = { start: me.group.start, end: me.group.end, dailySteps: me.group.dailySteps };
-  const inGroup = "player_id in (select id from players where group_id = $1)";
-  const g = [me.groupId];
-  const [players, lifts, weighs, workouts, steps, passes, photos] = await Promise.all([
-    q<Row & { id: string; display_name: string }>("select p.*, v.target_pct from players p left join player_private v on v.player_id = p.id where group_id = $1 order by created_at", g),
-    q<{ player_id: string; name: string; template_id: string | null }>(`select * from lifts where ${inGroup} order by position`, g),
-    q<{ player_id: string; date: string; kg: number }>(`select player_id, date::text, kg from weigh_ins where ${inGroup} order by date`, g),
-    q<{ player_id: string; date: string; exercises: Workout["exercises"] }>(`select player_id, date::text, exercises from workouts where ${inGroup} and date >= $2::date order by date`, [me.groupId, addDays(season.start, -RULES.strengthLookbackDays)]),
-    q<{ player_id: string; date: string; count: number }>(`select player_id, date::text, count from steps where ${inGroup}`, g),
-    q<{ player_id: string; week: number }>(`select * from passes where ${inGroup}`, g),
-    q<{ player_id: string; id: string; date: string }>(`select id, player_id, date::text from photos where shared and ${inGroup}`, g),
-  ]);
+  const { players, lifts, weighs, workouts, steps, passes, photos } = Object.fromEntries(
+    Object.entries(raw).map(([k, v]) => [k, v ?? []])) as { [K in Exclude<keyof Raw, "me" | "hevy_stale">]: NonNullable<Raw[K]> };
   const [L, W, X, S, P, F] = [group(lifts), group(weighs), group(workouts), group(steps), group(passes), group(photos)];
 
   const all = players.map((p) => {
@@ -74,7 +107,7 @@ export const loadGame = cache(async (me: Me): Promise<Game> => {
   return {
     date, season, phase: date < season.start ? "before" : date > season.end ? "over" : "on", board, feed: feed.slice(0, 60),
     groupSteps: all.reduce((n, x) => n + sumSteps(x.data.steps, season.start, date < season.end ? date : season.end), 0),
-    mine: { data: mine.data, score: mine.score },
+    mine: { data: mine.data, score: mine.score, workouts: X(me.id) }, me, hevyStale: raw.hevy_stale,
   };
 });
 

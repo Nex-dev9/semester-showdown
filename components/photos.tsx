@@ -57,9 +57,9 @@ export function TakePhoto({ shots }: { shots: Shot[] }) {
         {preview && <img src={preview} alt="The photo you're about to save" />}
       </div>}
       {live && last && <p className="small muted">Line yourself up with the faint photo from {prettyDate(last.date)}.</p>}
-      {live ? <><button type="button" onClick={snap}>Take photo</button><div className="pick"><button type="button" className="quiet" disabled={count > 0} onClick={() => setCount(10)}>{count ? `${count}…` : "10-second timer"}</button><button type="button" className="quiet" onClick={() => open(facing === "user" ? "environment" : "user")}>Flip camera</button></div></> : <div className="pick">
+      {live ? <><button type="button" onClick={snap}>Take photo</button><div className="pair"><button type="button" className="quiet" disabled={count > 0} onClick={() => setCount(10)}>{count ? `${count}…` : "10-second timer"}</button><button type="button" className="quiet" onClick={() => open(facing === "user" ? "environment" : "user")}>Flip camera</button></div></> : <div className="pair">
         <button type="button" className="quiet" onClick={() => open()}>{blob ? "Retake" : "Open camera"}</button>
-        <label className="button quiet" style={{ display: "inline-flex", color: "var(--go)", borderColor: "var(--go)", fontSize: 16 }}>Choose photo<input type="file" accept="image/*" onChange={(e) => choose(e.target.files?.[0])} /></label>
+        <label className="button quiet" style={{ position: "relative", display: "inline-flex", fontSize: 16 }}>Choose photo<input type="file" accept="image/*" style={{ position: "absolute", inset: 0, height: "100%", opacity: 0 }} onChange={(e) => choose(e.target.files?.[0])} /></label>
       </div>}
       <label className="check"><input type="checkbox" name="shared" />Share this one with my group</label>
       {blob && <button disabled={pending}>{pending ? "Saving…" : "Save photo"}</button>}

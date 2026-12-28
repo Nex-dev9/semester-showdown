@@ -1,10 +1,12 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { asPlayer, q } from "../lib/db";
 import { loadGame } from "../lib/game";
-import type { Me } from "../lib/session";
 import { addGroup, addPlayer, useTestDatabase } from "./setup-db";
 
 vi.mock("react", async (o) => ({ ...(await o<typeof import("react")>()), cache: (f: unknown) => f }));
+vi.mock("@supabase/ssr", () => ({}));
+vi.mock("next/headers", () => ({}));
+vi.mock("next/navigation", () => ({}));
 vi.mock("../lib/today", () => ({ today: () => "2027-01-20" }));
 
 let ann: string, ben: string, cat: string, group: string;
@@ -50,8 +52,9 @@ describe("database privacy rules", () => {
   });
 });
 it("gives the leaderboard points but no private numbers", async () => {
-  const me = { id: ben, groupId: group, group: { start: "2027-01-04", end: "2027-04-30", dailySteps: 10000 } } as Me;
-  const { board, feed } = await loadGame(me);
+  const { board, feed, mine } = (await loadGame(ben))!;
+  expect(mine.workouts).toHaveLength(1);
+  expect(await loadGame("not-a-player")).toBeNull();
   expect(board).toHaveLength(2);
   expect(board.find((b) => b.id === ann)!.sharedWeightKg).toBeNull();
   expect(board.find((b) => b.id === ben)!.sharedWeightKg).toBeCloseTo(81.234);

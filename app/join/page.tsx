@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 export default function Join() {
   return (
     <main className="page plain"><h1>Join the game</h1>
-      <section className="card"><ActionForm action={join} submit="Create account">
+      <section><ActionForm action={join} submit="Create account">
         <label>Group code<input name="code" autoComplete="off" autoCapitalize="characters" required /></label>
         <label>Name<input name="name" autoComplete="given-name" maxLength={30} required /><span className="small muted">This is what your friends see.</span></label>
         <label>Email<input name="email" type="email" autoComplete="email" required /></label>

@@ -18,7 +18,7 @@ export function WorkoutForm({ today, min, unit, known }: { today: string; min: s
         <label>Date<input type="date" name="date" defaultValue={today} max={today} min={min} required /></label>
       </div>
       {list.map((e, n) => (
-        <fieldset key={e.id} className="card">
+        <fieldset key={e.id}>
           <label>Exercise {n + 1}<input list="known" value={e.name} onChange={(v) => edit(e.id, (x) => ({ ...x, name: v.target.value }))} required /></label>
           {e.sets.map((s, i) => (
             <div className="sets" key={i}>
