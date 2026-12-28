@@ -20,6 +20,7 @@ export default async function Today() {
   const pace = on && stepPace(season, on.week, data.steps, date);
   const days = on ? Array.from({ length: on.week.days }, (_, i) => addDays(on.week.start, i)) : [];
   const tallest = Math.max(season.dailySteps, ...days.map((d) => data.steps[d] ?? 0));
+  const recent = [...game.mine.workouts].reverse().slice(0, 4);
   const story = recap(game), until = daysBetween(date, season.start), rank = game.board.findIndex((b) => b.isYou) + 1;
   return (
     <>
@@ -56,8 +57,8 @@ export default async function Today() {
 
       {on && (
         <ul className="rows">
-          <li className="item"><div><h2>Workouts</h2><div className="pips" aria-hidden="true">{Array.from({ length: on.workoutsPlanned }, (_, i) => <i key={i} className={i < on.workoutsDone ? "on" : ""} />)}</div></div>
-            <span className="big value">{on.workoutsDone} of {on.workoutsPlanned}</span></li>
+          <li><Link className="item" href="/progress?show=workouts"><div><h2>Workouts</h2><div className="pips" aria-hidden="true">{Array.from({ length: on.workoutsPlanned }, (_, i) => <i key={i} className={i < on.workoutsDone ? "on" : ""} />)}</div></div>
+            <span className="big value">{on.workoutsDone} of {on.workoutsPlanned}</span></Link></li>
           <li className="item"><div><h2>Booster</h2><div className="pips hot" aria-hidden="true">{Array.from({ length: BOOSTER_TOP }, (_, i) => <i key={i} className={i < score.streak ? "on" : ""} />)}</div></div>
             <span className="big value heat">{score.booster.toFixed(2)}x</span></li>
           <li className="item"><div className="stack"><h2>{on.challenge.title}</h2><p className="small muted">{on.challenge.detail}</p></div>
@@ -65,6 +66,12 @@ export default async function Today() {
           <li><Link className="item" href="/standings"><div className="stack"><h2>Points</h2><p className="small muted">{game.board.length > 1 ? `${place(rank)} of ${game.board.length}` : "Invite friends from Settings"}</p></div>
             <span className="big value">{n(score.total)}</span></Link></li>
         </ul>
+      )}
+      {game.phase === "before" && (
+        <section><h2>Your recent workouts</h2>
+          {recent.length ? <><ul className="rows">{recent.map((w) => <li key={w.id}><Link className="item" href="/progress?show=workouts"><span>{w.title}</span><span className="small muted">{prettyDate(w.date, { weekday: "short", month: "short", day: "numeric" })}</span></Link></li>)}</ul>
+            <p className="small muted">These set your starting strength. Workouts earn points from {prettyDate(season.start)}.</p></>
+            : <p>None yet. <Link href="/import">Import from Hevy</Link> to bring them in.</p>}</section>
       )}
       {game.phase === "before" && game.board.length < 2 && <Link className="button" href="/settings">Invite your friends</Link>}
     </>

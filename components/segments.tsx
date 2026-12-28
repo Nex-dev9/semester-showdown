@@ -2,8 +2,8 @@
 import { useState, type ReactNode } from "react";
 
 /** Switches between panels that are already on the page, so there's nothing to wait for. */
-export function Segments({ label, panels }: { label: string; panels: { name: string; body: ReactNode }[] }) {
-  const [at, setAt] = useState(0);
+export function Segments({ label, panels, start = 0 }: { label: string; start?: number; panels: { name: string; body: ReactNode }[] }) {
+  const [at, setAt] = useState(start);
   return (
     <section style={{ gap: 24 }}>
       <div className="segments" role="tablist" aria-label={label} onKeyDown={(e) => {
