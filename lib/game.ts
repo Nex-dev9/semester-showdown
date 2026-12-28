@@ -1,0 +1,135 @@
+import "server-only";
+import { cache } from "react";
+import { addDays } from "./dates";
+import { q, type Row } from "./db";
+import { estimatedMax, RULES, scorePlayer, sumSteps, weightTrend, weekOf, type PlayerData, type PlayerScore, type Season, type Workout } from "./scoring";
+import type { Me } from "./session";
+import { today } from "./today";
+
+/** What the rest of the group may see about a player: points only, plus weight if they share it. */
+export type Entry = {
+  id: string; name: string; isYou: boolean; goalType: "weight" | "strength" | null; total: number; booster: number; streak: number;
+  weeks: { index: number; status: string; goal: number; workouts: number; steps: number; challenge: number; booster: number; total: number; good: boolean; pass: boolean }[];
+  sharedWeightKg: number | null;
+};
+export type FeedItem = { key: string; date: string; who: string; kind: "record" | "trophy" | "week" | "photo"; text: string; photoId?: string };
+export type Game = {
+  date: string; season: Season; phase: "before" | "on" | "over"; board: Entry[]; groupSteps: number; feed: FeedItem[];
+  mine: { data: PlayerData; score: PlayerScore };
+};
+
+const group = <T extends { player_id: string }>(rows: T[]) => {
+  const m = new Map<string, T[]>();
+  for (const r of rows) m.set(r.player_id, [...(m.get(r.player_id) ?? []), r]);
+  return (id: string) => m.get(id) ?? [];
+};
+
+export const loadGame = cache(async (me: Me): Promise<Game> => {
+  const date = today();
+  const season: Season = { start: me.group.start, end: me.group.end, dailySteps: me.group.dailySteps };
+  const inGroup = "player_id in (select id from players where group_id = $1)";
+  const g = [me.groupId];
+  const [players, lifts, weighs, workouts, steps, passes, photos] = await Promise.all([
+    q<Row & { id: string; display_name: string }>("select p.*, v.target_pct from players p left join player_private v on v.player_id = p.id where group_id = $1 order by created_at", g),
+    q<{ player_id: string; name: string; template_id: string | null }>(`select * from lifts where ${inGroup} order by position`, g),
+    q<{ player_id: string; date: string; kg: number }>(`select player_id, date::text, kg from weigh_ins where ${inGroup} order by date`, g),
+    q<{ player_id: string; date: string; exercises: Workout["exercises"] }>(`select player_id, date::text, exercises from workouts where ${inGroup} and date >= $2::date order by date`, [me.groupId, addDays(season.start, -RULES.strengthLookbackDays)]),
+    q<{ player_id: string; date: string; count: number }>(`select player_id, date::text, count from steps where ${inGroup}`, g),
+    q<{ player_id: string; week: number }>(`select * from passes where ${inGroup}`, g),
+    q<{ player_id: string; id: string; date: string }>(`select id, player_id, date::text from photos where shared and ${inGroup}`, g),
+  ]);
+  const [L, W, X, S, P, F] = [group(lifts), group(weighs), group(workouts), group(steps), group(passes), group(photos)];
+
+  const all = players.map((p) => {
+    const data: PlayerData = {
+      goalType: p.goal_type, targetPct: p.target_pct, weeklyWorkouts: p.weekly_workouts,
+      weighIns: W(p.id), workouts: X(p.id), steps: Object.fromEntries(S(p.id).map((s) => [s.date, s.count])),
+      lifts: L(p.id).map((l) => ({ name: l.name, templateId: l.template_id })), passes: P(p.id).map((x) => x.week),
+    };
+    return { p, data, score: scorePlayer(data, season, date) };
+  });
+
+  const board: Entry[] = all.map(({ p, data, score }) => ({
+    id: p.id, name: p.display_name, isYou: p.id === me.id, goalType: p.goal_type, total: score.total, booster: score.booster, streak: score.streak,
+    weeks: score.weeks.map((w) => ({
+      index: w.week.index, status: w.status, goal: w.goalPoints, workouts: w.workoutPoints, steps: w.stepPoints,
+      challenge: w.challengePoints, booster: w.booster, total: w.total, good: w.good, pass: w.pass,
+    })),
+    sharedWeightKg: p.show_weight ? weightTrend(data.weighIns, date) : null,
+  })).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+
+  const feed: FeedItem[] = all.flatMap(({ p, data, score }) => [
+    ...records(p, data, season), ...trophies(p, data, score, season, date),
+    ...F(p.id).map((f): FeedItem => ({ key: f.id, date: f.date, who: p.display_name, kind: "photo", text: "shared a progress photo", photoId: f.id })),
+  ]);
+  const doneWeeks = all[0]?.score.weeks.filter((w) => w.status === "done") ?? [];
+  if (all.length > 1) for (const { week } of doneWeeks) {
+    const [top] = [...board].sort((a, b) => (b.weeks[week.index - 1]?.total ?? 0) - (a.weeks[week.index - 1]?.total ?? 0));
+    const pts = top.weeks[week.index - 1]?.total ?? 0;
+    if (pts > 0) feed.push({ key: `week-${week.index}`, date: week.end, who: top.name, kind: "week", text: `won week ${week.index} with ${Math.round(pts)} points` });
+  }
+  feed.sort((a, b) => b.date.localeCompare(a.date) || a.key.localeCompare(b.key));
+
+  const mine = all.find((x) => x.p.id === me.id)!;
+  return {
+    date, season, phase: date < season.start ? "before" : date > season.end ? "over" : "on", board, feed: feed.slice(0, 60),
+    groupSteps: all.reduce((n, x) => n + sumSteps(x.data.steps, season.start, date < season.end ? date : season.end), 0),
+    mine: { data: mine.data, score: mine.score },
+  };
+});
+
+/** Records name the exercise but never the weight lifted. */
+function records(p: { id: string; display_name: string }, data: PlayerData, s: Season): FeedItem[] {
+  const best = new Map<string, { max: number; days: number }>();
+  const items: FeedItem[] = [];
+  const byDay = new Map<string, Workout["exercises"]>();
+  for (const w of data.workouts) byDay.set(w.date, [...(byDay.get(w.date) ?? []), ...w.exercises]);
+  for (const [date, exercises] of byDay) {
+    const today = new Map<string, number>();
+    for (const ex of exercises) { const e = estimatedMax(ex); if (e) today.set(ex.name, Math.max(e, today.get(ex.name) ?? 0)); }
+    const beaten: string[] = [];
+    for (const [name, max] of today) {
+      const prev = best.get(name);
+      // Three sessions of history first, so trying a new exercise isn't an instant record.
+      if (prev && prev.days >= 3 && max > prev.max + 0.01 && date >= s.start) beaten.push(name);
+      best.set(name, { max: Math.max(max, prev?.max ?? 0), days: (prev?.days ?? 0) + 1 });
+    }
+    if (beaten.length) items.push({ key: `pr-${p.id}-${date}`, date, who: p.display_name, kind: "record", text: `set a personal record on ${new Intl.ListFormat("en").format(beaten.slice(0, 3))}` });
+  }
+  return items;
+}
+function trophies(p: { id: string; display_name: string }, data: PlayerData, score: PlayerScore, s: Season, date: string): FeedItem[] {
+  const out: FeedItem[] = [];
+  const add = (id: string, at: string, text: string) => out.push({ key: `t-${id}-${p.id}`, date: at, who: p.display_name, kind: "trophy", text });
+  let banked = 0, run = 0;
+  const seen = new Set<string>();
+  const once = (id: string, at: string, text: string) => { if (!seen.has(id)) { seen.add(id); add(id, at, text); } };
+  for (const w of score.weeks) {
+    const at = w.week.end < date ? w.week.end : date;
+    banked += w.goalPoints;
+    run = w.good ? run + 1 : w.pass || w.status === "current" ? run : 0;
+    for (const share of [25, 50, 75, 100]) if (banked >= share * 10 - 0.01) once(`goal${share}`, at, share === 100 ? "reached their semester goal" : `is ${share}% of the way to their goal`);
+    if (run >= 4) once("run4", at, "put together four good weeks in a row");
+    if (w.booster >= RULES.boosterMax) once("boost", at, "maxed out the 1.5x booster");
+    if (w.steps >= 100000) once("100k", at, "walked 100,000 steps in one week");
+  }
+  return out;
+}
+
+/** The end-of-week summary: shown on Sunday for this week, and Monday to Tuesday for the last one. */
+export function recap(game: Game) {
+  const { weeks } = game.mine.score;
+  const current = weekOf(game.season, game.date);
+  const target = current && game.date === current.end ? current.index
+    : current && game.date <= addDays(current.start, 1) ? current.index - 1
+    : game.phase === "over" ? weeks.length : 0;
+  const w = weeks[target - 1];
+  if (!w) return null;
+  const gaps = [
+    { missing: RULES.workoutPoints - w.workoutPoints, tip: `Get all ${w.workoutsPlanned} workouts in. You did ${w.workoutsDone}.` },
+    { missing: RULES.stepPoints - w.stepPoints, tip: `Spread your steps out earlier. You finished at ${Math.round((w.steps / w.stepGoal) * 100)}% of the goal.` },
+    { missing: w.week.index > 1 ? 1000 / 16 - w.goalPoints : 0, tip: game.mine.data.goalType === "weight" ? "Weigh in most mornings and keep meals steady, since your goal pace slipped." : "Push one of your chosen lifts, since your goal pace slipped." },
+  ].sort((a, b) => b.missing - a.missing);
+  const rank = [...game.board].sort((a, b) => (b.weeks[target - 1]?.total ?? 0) - (a.weeks[target - 1]?.total ?? 0)).findIndex((e) => e.isYou) + 1;
+  return { week: w, rank, of: game.board.length, focus: gaps[0].missing > 1 ? gaps[0].tip : "You hit everything. Do the same again." };
+}
