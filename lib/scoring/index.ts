@@ -4,7 +4,7 @@ import { challengeFor, type ChallengeResult } from "./challenges";
 import type { Exercise, Lift, PlayerData, Season, Week, Workout } from "./types";
 export * from "./types";
 export { RULES, BOOSTER_TOP } from "./rules";
-export { challengeFor } from "./challenges";
+export { challengeFor, CHALLENGES } from "./challenges";
 
 export function seasonWeeks(s: Season): Week[] {
   const weeks: Week[] = [];

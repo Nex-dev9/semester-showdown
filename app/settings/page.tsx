@@ -2,7 +2,7 @@ import Link from "next/link";
 import { deleteAccount, disconnectHevy, logOut, newInvite, saveProfile, syncHevy, usePass } from "@/app/actions";
 import { ActionForm } from "@/components/form";
 import { GoalForm } from "@/components/goal-form";
-import { Back } from "@/components/top";
+import { Sub } from "@/components/top";
 import { addDays, prettyDate } from "@/lib/dates";
 import { q } from "@/lib/db";
 import { appUrl, hevyReady } from "@/lib/env";
@@ -34,9 +34,9 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   );
   return (
     <main className="page plain">
-      <div><Back href="/">Today</Back><h1>Settings</h1></div>
+      <Sub title="Settings" href="/" back="Today" />
       {note && <p className="note callout" role="status">{note}</p>}
-      <ul className="settings">
+      <section><ul className="settings">
         <Row title="Invite friends"><p>Send them this link and code:</p><p className="secret">{appUrl()}/join<br />{me.group.inviteCode}</p>
           {me.isOwner && <ActionForm action={newInvite} submit="Change the code" tone="quiet" />}</Row>
 
@@ -71,7 +71,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           </ActionForm></Row>
 
         <Row title="Delete account"><ActionForm action={deleteAccount} submit="Delete everything" tone="danger"><p>This permanently deletes your photos, weigh-ins, workouts and points.</p><label>Type delete to confirm<input name="confirm" autoCapitalize="none" autoComplete="off" /></label></ActionForm></Row>
-      </ul>
+      </ul></section>
       <form action={logOut} className="gap"><button className="quiet">Log out</button></form>
     </main>
   );

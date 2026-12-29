@@ -1,7 +1,7 @@
 import { checkSteps, newHealthKey } from "@/app/actions";
 import { ActionForm } from "@/components/form";
 import { Segments } from "@/components/segments";
-import { Back } from "@/components/top";
+import { Sub } from "@/components/top";
 import { q } from "@/lib/db";
 import { appUrl } from "@/lib/env";
 import { requirePlayer } from "@/lib/session";
@@ -25,7 +25,7 @@ export default async function Steps() {
   ];
   return (
     <main className="page plain">
-      <div><Back href="/settings">Settings</Back><h1>Automatic steps</h1></div>
+      <Sub title="Automatic steps" href="/settings" back="Settings" />
       <section><h2>1. What counts your steps?</h2><Segments label="Your device" panels={devices} /></section>
 
       <section><h2>2. Get your key</h2><p>It tells Showdown the steps are yours. Copy it, and don&apos;t share it.</p>

@@ -2,7 +2,9 @@ import Link from "next/link";
 import { after } from "next/server";
 import { Fresh } from "@/components/fresh";
 import { Icon } from "@/components/icons";
-import { Top } from "@/components/top";
+import { Climber } from "@/components/climber";
+import { Mountain } from "@/components/mountain";
+import { Me } from "@/components/top";
 import { addDays, daysBetween, prettyDate } from "@/lib/dates";
 import { recap, requireGame } from "@/lib/game";
 import { syncPlayer } from "@/lib/hevy/sync";
@@ -21,33 +23,31 @@ export default async function Today() {
   const days = on ? Array.from({ length: on.week.days }, (_, i) => addDays(on.week.start, i)) : [];
   const tallest = Math.max(season.dailySteps, ...days.map((d) => data.steps[d] ?? 0));
   const recent = [...game.mine.workouts].reverse().slice(0, 4);
+  const up = pace ? pace.total / pace.goal : game.phase === "over" ? 1 : 0;
+  const camp = pace ? (pace.total - pace.doneToday + pace.todayTarget) / pace.goal : null;
   const story = recap(game), until = daysBetween(date, season.start), rank = game.board.findIndex((b) => b.isYou) + 1;
   return (
     <>
       <Fresh syncing={game.hevyStale} />
-      <Top title={prettyDate(date, { weekday: "long", month: "short", day: "numeric" })} name={me.name} />
-
-      {game.phase === "before" && <section><p className="muted">The game starts in</p><p className="big hero">{until} {until === 1 ? "day" : "days"}</p>
-        <p>Week 1 sets your starting numbers. From {prettyDate(season.start)}, {data.goalType === "weight" ? "weigh in most mornings." : "train the lifts you picked."}</p></section>}
-      {game.phase === "over" && <section><p className="muted">You finished with</p><p className="big hero">{n(score.total)}</p><p>points, {place(rank)} of {game.board.length}. That&apos;s the semester.</p></section>}
-
-      {pace && on && (
-        <section aria-label="Steps">
-          <div className="stack">
-            <p className="muted">{pace.todayLeft > 0 ? "Steps to go today" : "Steps today"}</p>
-            <p className="big hero">{n(pace.todayLeft > 0 ? pace.todayLeft : pace.doneToday)}</p>
-          </div>
-          <ol className="bars num">{days.map((d) => {
-            const count = data.steps[d] ?? 0;
-            return <li key={d} className={d === date ? "now" : undefined}>
-              <span aria-hidden="true">{count ? `${(count / 1000).toFixed(1)}k` : " "}</span>
-              <span className="col"><i style={{ height: `${d > date ? 0 : (count / tallest) * 100}%` }} /></span>
-              <span><span aria-hidden="true">{prettyDate(d, { weekday: "narrow" })}</span><span className="sr">{prettyDate(d, { weekday: "long" })}: {n(count)} steps</span></span>
-            </li>;
-          })}</ol>
-          <p className="muted small num">{pace.total >= pace.goal ? `Weekly goal done: ${n(pace.total)} steps.` : `${n(pace.total)} of ${n(pace.goal)} this week${pace.todayLeft > 0 ? "" : ". That's enough for today"}.`}</p>
-        </section>
-      )}
+      <div className="stage">
+        <Mountain camp={camp} label={pace ? `${n(pace.total)} of ${n(pace.goal)} steps up this week's mountain` : "The mountain ahead"}>
+          <Climber progress={up} tag={pace ? n(pace.total) : me.name} />
+        </Mountain>
+        <header className="top"><p>{prettyDate(date, { weekday: "long", month: "short", day: "numeric" })}</p><Me name={me.name} /></header>
+        <div className="say">
+          {pace ? <>
+            <h1 className="big hero">{n(pace.todayLeft > 0 ? pace.todayLeft : pace.doneToday)}</h1>
+            <p>{pace.todayLeft > 0 ? "steps to today's camp" : pace.total >= pace.goal ? "steps today. You reached the top!" : "steps today. Camp reached!"}</p>
+          </> : game.phase === "before" ? <>
+            <h1 className="big hero">{until} {until === 1 ? "day" : "days"}</h1><p>until the climb starts</p>
+          </> : <><h1 className="big hero">{n(score.total)}</h1><p>points, {place(rank)} of {game.board.length}. That&apos;s the summit.</p></>}
+        </div>
+        {on ? <dl className="facts">
+          <Link href="/progress?show=workouts"><dd>{on.workoutsDone}/{on.workoutsPlanned}</dd><dt>Workouts</dt></Link>
+          <div><dd>{score.booster.toFixed(2)}x</dd><dt>Booster</dt></div>
+          <Link href="/leaderboard"><dd>{n(score.total)}</dd><dt>{game.board.length > 1 ? `Points, ${place(rank)}` : "Points"}</dt></Link>
+        </dl> : game.phase === "before" && <p className="facts words">Week 1 sets your starting numbers. From {prettyDate(season.start)}, {data.goalType === "weight" ? "weigh in most mornings." : "train the lifts you picked."}</p>}
+      </div>
 
       {game.phase !== "over" && (game.stepsAge === null || game.stepsAge > 48) && (
         <Link className="button quiet" href="/steps">{game.stepsAge === null ? "Set up automatic steps" : `No steps received in ${Math.floor(game.stepsAge / 24)} days. Fix it`}</Link>
@@ -59,17 +59,26 @@ export default async function Today() {
           <p>{story.focus}</p></section>
       )}
 
+      {pace && on && (
+        <section aria-label="This week's steps">
+          <div className="row"><h2>This week</h2><span className="muted num">{n(pace.total)} of {n(pace.goal)}</span></div>
+          <ol className="bars num">{days.map((d) => {
+            const count = data.steps[d] ?? 0;
+            return <li key={d} className={d === date ? "now" : undefined}>
+              <span aria-hidden="true">{count ? `${(count / 1000).toFixed(1)}k` : "\u00a0"}</span>
+              <span className="col"><i style={{ height: `${d > date ? 0 : (count / tallest) * 100}%` }} /></span>
+              <span><span aria-hidden="true">{prettyDate(d, { weekday: "narrow" })}</span><span className="sr">{prettyDate(d, { weekday: "long" })}: {n(count)} steps</span></span>
+            </li>;
+          })}</ol>
+        </section>
+      )}
       {on && (
-        <ul className="rows">
-          <li><Link className="item" href="/progress?show=workouts"><div><h2>Workouts</h2><div className="pips" aria-hidden="true">{Array.from({ length: on.workoutsPlanned }, (_, i) => <i key={i} className={i < on.workoutsDone ? "on" : ""} />)}</div></div>
-            <span className="big value">{on.workoutsDone} of {on.workoutsPlanned}</span></Link></li>
-          <li className="item"><div><h2>Booster</h2><div className="pips hot" aria-hidden="true">{Array.from({ length: BOOSTER_TOP }, (_, i) => <i key={i} className={i < score.streak ? "on" : ""} />)}</div></div>
-            <span className="big value heat">{score.booster.toFixed(2)}x</span></li>
-          <li className="item"><div className="stack"><h2>{on.challenge.title}</h2><p className="small muted">{on.challenge.detail}</p></div>
-            {on.challenge.done ? <span className="tick"><Icon name="check" /><span className="sr">Done</span></span> : <span className="small muted">10 points</span>}</li>
-          <li><Link className="item" href="/standings"><div className="stack"><h2>Points</h2><p className="small muted">{game.board.length > 1 ? `${place(rank)} of ${game.board.length}` : "Invite friends from Settings"}</p></div>
-            <span className="big value">{n(score.total)}</span></Link></li>
-        </ul>
+        <section>
+          <div className="row"><div className="stack"><h2>{on.challenge.title}</h2><p className="muted">{on.challenge.detail}</p></div>
+            {on.challenge.done ? <span className="tick"><Icon name="check" /><span className="sr">Done</span></span> : <span className="small muted nowrap">10 points</span>}</div>
+          <div className="stack" style={{ gap: 8 }}><div className="row"><h2>Booster</h2><span className="small muted">{score.streak >= BOOSTER_TOP ? "Maxed out" : on.good ? "This week already counts" : "Grows with every good week"}</span></div>
+            <div className="pips hot" aria-hidden="true">{Array.from({ length: BOOSTER_TOP }, (_, i) => <i key={i} className={i < score.streak ? "on" : ""} />)}</div></div>
+        </section>
       )}
       {game.phase === "before" && (
         <section><h2>Your recent workouts</h2>

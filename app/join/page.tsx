@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { join } from "@/app/actions";
 import { ActionForm } from "@/components/form";
+import { Sub } from "@/components/top";
 export const dynamic = "force-dynamic";
 export default function Join() {
   return (
-    <main className="page plain"><h1>Join the game</h1>
+    <main className="page plain"><Sub title="Join the game" />
       <section><ActionForm action={join} submit="Create account">
         <label>Group code<input name="code" autoComplete="off" autoCapitalize="characters" required /></label>
         <label>Name<input name="name" autoComplete="given-name" maxLength={30} required /><span className="small muted">This is what your friends see.</span></label>

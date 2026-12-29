@@ -1,7 +1,7 @@
 import { newHealthKey } from "@/app/actions";
 import { ActionForm } from "@/components/form";
 import { ImportForm } from "@/components/import-form";
-import { Back } from "@/components/top";
+import { Sub } from "@/components/top";
 import { q } from "@/lib/db";
 import { appUrl } from "@/lib/env";
 import { requirePlayer } from "@/lib/session";
@@ -11,7 +11,7 @@ export default async function Import() {
   const [key] = await q("select 1 from health_keys where player_id = $1", [me.id]);
   return (
     <main className="page plain">
-      <div><Back href="/">Today</Back><h1>Import from Hevy</h1></div>
+      <Sub title="Import from Hevy" href="/" back="Today" />
       <section>
         <ol className="steps">
           <li><span>In Hevy, open <strong>Profile &gt; Settings &gt; Export &amp; Import Data</strong>.</span></li>

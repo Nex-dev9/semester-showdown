@@ -27,6 +27,7 @@ const LIST: { title: string; detail: string; check: Check }[] = [
   { title: "Five for five", detail: "Walk 10,000 steps on five days.",
     check: (p, w, asOf) => days(w).filter((d) => d <= asOf && (p.steps[d] ?? 0) >= 10000).length >= 5 },
 ];
+export const CHALLENGES = LIST.map(({ title, detail }) => ({ title, detail }));
 /** Challenges rotate in a fixed order and avoid favouring either goal. */
 export function challengeFor(w: Week, p: PlayerData, s: Season, asOf: string): ChallengeResult {
   const c = LIST[(w.index - 1) % LIST.length];

@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { Icon } from "./icons";
 import { LogButton } from "./log-sheet";
 
-const TABS = [["/", "Today", "today"], ["/standings", "Standings", "standings"], null, ["/progress", "Progress", "progress"], ["/feed", "Feed", "feed"]] as const;
+const TABS = [["/", "Today", "today"], ["/leaderboard", "Leaders", "standings"], null, ["/progress", "Progress", "progress"], ["/feed", "Feed", "feed"]] as const;
 export function Tabs({ demoDate }: { demoDate?: string }) {
   const path = usePathname();
   return (

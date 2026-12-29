@@ -6,6 +6,7 @@ const config: NextConfig = {
     // Tabs you have already seen open instantly. Saving anything clears this, and so does coming back to the app.
     staleTimes: { dynamic: 60, static: 60 },
   },
+  redirects: async () => [{ source: "/standings", destination: "/leaderboard", permanent: true }],
   headers: async () => [{
     source: "/:path*",
     headers: [

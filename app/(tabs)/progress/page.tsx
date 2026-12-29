@@ -40,7 +40,7 @@ export default async function Progress({ searchParams }: { searchParams: Promise
         <div className="meter" role="img" aria-label={`${Math.round(score.goalPointsBanked / 10)}% of goal points earned`}><i style={{ width: `${score.goalPointsBanked / 10}%` }} /></div>
         <p className="small muted num">Goal: {me.targetPct}%. {change === null ? (me.goalType === "weight" ? "Weigh in during week 1 to set your start." : "Train your lifts in week 1 to set your start.") : `${Math.round(score.goalPointsBanked)} of 1,000 goal points earned.`}</p>
       </section>
-      <Segments key={show} label="Progress" start={show === "workouts" ? 2 : 0} panels={me.goalType === "weight" ? [weight, strength, gym] : [strength, weight, gym]} />
+      <section><Segments key={show} label="Progress" start={show === "workouts" ? 2 : 0} panels={me.goalType === "weight" ? [weight, strength, gym] : [strength, weight, gym]} /></section>
       <Link className="button quiet" href="/progress/photos">Progress photos</Link>
     </>
   );

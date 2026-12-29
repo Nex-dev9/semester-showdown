@@ -1,6 +1,6 @@
 import { deletePhoto, sharePhoto } from "@/app/actions";
 import { Compare, TakePhoto, type Shot } from "@/components/photos";
-import { Back } from "@/components/top";
+import { Sub } from "@/components/top";
 import { prettyDate } from "@/lib/dates";
 import { q } from "@/lib/db";
 import { requirePlayer } from "@/lib/session";
@@ -11,7 +11,7 @@ export default async function Photos() {
   const canCompare = ["front", "side", "back"].some((p) => shots.filter((s) => s.pose === p).length > 1);
   return (
     <>
-      <div><Back href="/progress">Progress</Back><h1>Photos</h1></div>
+      <Sub title="Photos" href="/progress" back="Progress" />
       <section><p className="small muted">Photos are private unless you share them. Location data is removed.</p><TakePhoto shots={shots} /></section>
       {canCompare && <section><h2>Before and after</h2><Compare shots={shots} /></section>}
       {shots.length > 0 && <section><h2>All photos</h2><ul className="shots">{shots.map((s) => (
