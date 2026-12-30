@@ -7,6 +7,7 @@ import { appUrl } from "@/lib/env";
 import { requirePlayer } from "@/lib/session";
 import { STEPS_SHORTCUT_URL } from "@/lib/shortcut";
 
+const bigShare = <li><span>On your iPhone, open <strong>Settings &gt; Apps &gt; Shortcuts &gt; Advanced</strong> and turn on <strong>Allow Sharing Large Amounts of Data</strong>. Without it, your iPhone blocks a week of steps.</span></li>;
 const permissions = <li><span>Let Shortcuts read <strong>Steps</strong> when it asks, and choose <strong>Always Allow</strong> for sending to Showdown.</span></li>;
 export default async function Steps() {
   const me = await requirePlayer();
@@ -33,7 +34,7 @@ export default async function Steps() {
 
       <section><h2>3. Add the Shortcut</h2>
         {STEPS_SHORTCUT_URL ? <><a className="button" href={STEPS_SHORTCUT_URL}>Add Showdown Steps</a>
-          <ol className="steps"><li><span>Tap <strong>Add Shortcut</strong> and paste your key when it asks.</span></li><li><span>Open the Shortcuts app and run it once.</span></li>{permissions}</ol></>
+          <ol className="steps"><li><span>Tap <strong>Add Shortcut</strong> and paste your key when it asks.</span></li>{bigShare}<li><span>Open the Shortcuts app and run it once.</span></li>{permissions}</ol></>
           : <ol className="steps">
             <li><span>In the Shortcuts app, tap <strong>+</strong> and name it <strong>Showdown Steps</strong>.</span></li>
             <li><span>Add a <strong>Text</strong> action and paste your key into it.</span></li>
@@ -44,7 +45,7 @@ export default async function Steps() {
               <span><code>counts</code>: <strong>Health Samples</strong>, then tap it and pick <strong>Value</strong></span>
               <span><code>days</code>: <strong>Health Samples</strong>, tap it, pick <strong>Start Date</strong>, format <strong>ISO 8601</strong></span>
               <span><code>sources</code>: <strong>Health Samples</strong>, tap it, pick <strong>Source</strong></span></span></li>
-            <li><span>Run it once.</span></li>{permissions}</ol>}
+            <li><span>Check the bubbles: they should now read <strong>Value</strong>, <strong>Start Date</strong> and <strong>Source</strong>. If one still says Health Samples, tap it and pick again.</span></li>{bigShare}<li><span>Run it once.</span></li>{permissions}</ol>}
         <ActionForm action={checkSteps} submit="Check it worked" /></section>
 
       <section><h2>4. Make it run every day</h2>
