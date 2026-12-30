@@ -50,6 +50,11 @@ describe("receiving", () => {
     await send({ key: "k", ...pack([["2027-01-07T20:00:00-06:00", 100, PHONE], ["2027-01-08T09:00:00-06:00", 8000, PHONE], ["2027-01-09T09:00:00-06:00", 7000, PHONE], ["2027-01-10T09:00:00-06:00", 6500, PHONE]]) });
     expect(await saved()).toEqual({ "2027-01-07": 9000, "2027-01-08": 8000, "2027-01-09": 7000, "2027-01-10": 6500 });
   });
+  it("gives yesterday its full count when the phone was locked at midnight", async () => {
+    await send({ key: "k", ...pack([["2027-01-08T09:00:00-06:00", 100, "Connect"], ["2027-01-09T21:00:00-06:00", 8200, "Connect"]]) });
+    await send({ key: "k", ...pack([["2027-01-08T09:00:00-06:00", 100, "Connect"], ["2027-01-09T21:00:00-06:00", 8200, "Connect"], ["2027-01-09T23:59:30-06:00", 650, "Connect"], ["2027-01-10T00:01:00-06:00", 40, "Connect"]]) });
+    expect(await saved()).toEqual({ "2027-01-08": 100, "2027-01-09": 8850, "2027-01-10": 40 });
+  });
   it("accepts real lists, and refuses the old Shortcut and empty runs without marking them as received", async () => {
     expect((await send({ key: "k", steps: "2027-01-09,8000" }))[1]).toMatch(/old Shortcut/);
     expect((await send({ key: "k", counts: "", days: "", sources: "" }))[1]).toMatch(/No steps arrived/);

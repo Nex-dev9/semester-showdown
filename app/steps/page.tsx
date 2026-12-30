@@ -48,12 +48,21 @@ export default async function Steps() {
         <ActionForm action={checkSteps} submit="Check it worked" /></section>
 
       <section><h2>4. Make it run every day</h2>
+        <p>Set this up once and you never have to send steps yourself.</p>
         <ol className="steps">
           <li><span>In Shortcuts, open <strong>Automation</strong> and tap <strong>+</strong>.</span></li>
           <li><span>Pick <strong>App</strong>, choose one you open every day, such as Instagram or Messages, and select <strong>Is Opened</strong>.</span></li>
           <li><span>Select <strong>Run Immediately</strong>, turn off <strong>Notify When Run</strong>, and choose <strong>Showdown Steps</strong>.</span></li>
+        </ol></section>
+
+      <section><h2>5. Add the midnight check</h2>
+        <p>Two last updates before the day resets at 12:00 a.m.</p>
+        <ol className="steps">
+          <li><span>Tap <strong>+</strong> in Automation again and pick <strong>Time of Day</strong>.</span></li>
+          <li><span>Set it to <strong>11:58 PM</strong>, <strong>Daily</strong> and <strong>Run Immediately</strong>, then choose <strong>Showdown Steps</strong>.</span></li>
+          <li><span>Make one more the same way for <strong>11:59 PM</strong>.</span></li>
         </ol>
-        <p className="small muted">Your iPhone locks Health data while the screen is locked, so a set time like midnight often fails. Opening an app is much more reliable. Each run resends the last 7 days, so a missed day fills itself in.</p></section>
+        <p className="small muted">These only work if your iPhone is unlocked at the time, because it locks Health data with the screen. If you&apos;re asleep, you lose nothing: the next time the Shortcut runs, it sends the last 7 days again and yesterday gets its full count.</p></section>
 
       <section><h2>How steps are counted</h2><p>If your phone and watch both count a walk, Showdown never adds them together. Each day uses whichever device counted the most.</p></section>
     </main>
